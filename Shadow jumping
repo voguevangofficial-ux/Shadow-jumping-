@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Shadow Jumper</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      overflow: hidden;
+    }
+    canvas {
+      background: #111;
+      display: block;
+      margin: 0 auto;
+      border: 3px solid #fff;
+    }
+    .controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 20px;
+      z-index: 999;
+    }
+    .btn {
+      width: 60px;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      border: 2px solid #fff;
+      color: #fff;
+      font-size: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+<div class="controls">
+  <div class="btn" ontouchstart="keys['left']=true" ontouchend="keys['left']=false">←</div>
+  <div class="btn" ontouchstart="keys['jump']=true" ontouchend="keys['jump']=false">↑</div>
+  <div class="btn" ontouchstart="keys['right']=true" ontouchend="keys['right']=false">→</div>
+</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;const gravity = 0.6; let keys = {};
+
+// Sounds const sndJump = new Audio('https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg'); const sndDeath = new Audio('https://actions.google.com/sounds/v1/human_voices/scream.ogg'); const sndWin = new Audio('https://actions.google.com/sounds/v1/cartoon/concussive_hit_guitar_boing.ogg');
+
+const player = { x: 100, y: 500, width: 40, height: 40, vx: 0, vy: 0, onGround: false, color: '#fff' };
+
+const platforms = [ { x: 0, y: canvas.height - 40, w: canvas.width, h: 40, fade: false }, { x: 180, y: 430, w: 160, h: 15, fade: true, opacity: 1 }, { x: 400, y: 320, w: 140, h: 15, fade: false }, { x: 600, y: 220, w: 120, h: 15, fade: true, opacity: 1 } ];
+
+const spikes = [ { x: 300, y: canvas.height - 60, w: 30, h: 20 }, { x: 330, y: canvas.height - 60, w: 30, h: 20 } ];
+
+const goal = { x: canvas.width - 100, y: 180, w: 40, h: 40 };
+
+window.addEventListener('keydown', e => keys[e.key] = true); window.addEventListener('keyup', e => keys[e.key] = false);
+
+function rectsCollide(a, b) { return a.x < b.x + b.w && a.x + a.width > b.x && a.y < b.y + b.h && a.y + a.height > b.y; }
+
+function update() { player.vx = 0; if (keys['ArrowLeft'] || keys['a'] || keys['left']) player.vx = -4; if (keys['ArrowRight'] || keys['d'] || keys['right']) player.vx = 4; if ((keys['ArrowUp'] || keys['w'] || keys[' '] || keys['jump']) && player.onGround) { player.vy = -12; player.onGround = false; sndJump.play(); }
+
+player.vy += gravity; player.x += player.vx; player.y += player.vy;
+
+player.onGround = false; for (let plat of platforms) { if (rectsCollide(player, plat) && player.vy > 0 && player.y + player.height - player.vy <= plat.y) { player.y = plat.y - player.height; player.vy = 0; player.onGround = true; } if (plat.fade && rectsCollide(player, plat)) { plat.opacity -= 0.01; if (plat.opacity < 0.1) plat.opacity = 0.1; } else if (plat.fade) { plat.opacity += 0.005; if (plat.opacity > 1) plat.opacity = 1; } }
+
+for (let spike of spikes) { if (rectsCollide(player, spike)) { sndDeath.play(); alert("💀 You were consumed by shadows!"); reset(); } }
+
+if (rectsCollide(player, goal)) { sndWin.play(); alert("🌟 You reached the light! You win!"); reset(); } }
+
+function reset() { player.x = 100; player.y = 500; player.vy = 0; platforms.forEach(p => { if (p.fade) p.opacity = 1; }); }
+
+function draw() { ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = player.color; ctx.fillRect(player.x, player.y, player.width, player.height); for (let p of platforms) { if (p.fade) ctx.globalAlpha = p.opacity; ctx.fillStyle = '#444'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.globalAlpha = 1; } ctx.fillStyle = '#f00'; for (let s of spikes) { ctx.beginPath(); ctx.moveTo(s.x, s.y + s.h); ctx.lineTo(s.x + s.w / 2, s.y); ctx.lineTo(s.x + s.w, s.y + s.h); ctx.closePath(); ctx.fill(); } ctx.fillStyle = '#0f0'; ctx.fillRect(goal.x, goal.y, goal.w, goal.h); }
+
+function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+
+gameLoop(); </script>
+
+</body>
+</html>
